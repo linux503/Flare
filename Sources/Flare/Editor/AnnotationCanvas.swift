@@ -27,6 +27,11 @@ final class AnnotationCanvasView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         guard let document else { return }
+        if let ctx = NSGraphicsContext.current {
+            ctx.imageInterpolation = .high
+            ctx.shouldAntialias = true
+            ctx.cgContext.setShouldSmoothFonts(true)
+        }
         let bounds = CGRect(origin: .zero, size: document.baseImage.size)
         document.baseImage.draw(in: bounds)
         AnnotationRenderer.draw(items: document.items, in: bounds, baseImage: document.baseImage)

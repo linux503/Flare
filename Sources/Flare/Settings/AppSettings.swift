@@ -110,13 +110,13 @@ final class AppSettings {
         set { defaults.set(min(1.4, max(0.7, newValue)), forKey: "watermarkScale"); notify() }
     }
 
-    /// 0.35 … 1.0，默认 0.92
+    /// 0.2 … 1.0，默认 0.78（底板透明，字标相对清晰）
     var watermarkOpacity: Double {
         get {
-            let value = defaults.object(forKey: "watermarkOpacity") as? Double ?? 0.92
-            return min(1.0, max(0.35, value))
+            let value = defaults.object(forKey: "watermarkOpacity") as? Double ?? 0.78
+            return min(1.0, max(0.2, value))
         }
-        set { defaults.set(min(1.0, max(0.35, newValue)), forKey: "watermarkOpacity"); notify() }
+        set { defaults.set(min(1.0, max(0.2, newValue)), forKey: "watermarkOpacity"); notify() }
     }
 
     /// 打码样式：马赛克 / 模糊 / 涂黑 / 黑条

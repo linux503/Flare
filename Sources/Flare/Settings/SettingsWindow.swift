@@ -33,6 +33,7 @@ struct SettingsPane: View {
     @State private var savePath = AppSettings.shared.saveDirectory.path
     @State private var documentPath = AppSettings.shared.documentDirectory.path
     @State private var showInDock = AppSettings.shared.showInDock
+    @State private var launchAtLogin = LaunchAtLogin.isEnabled
     @State private var privacyMode = AppSettings.shared.privacyModeEnabled
     @State private var privacyAutoRedact = AppSettings.shared.privacyAutoRedact
 
@@ -175,6 +176,29 @@ struct SettingsPane: View {
                                 AppSettings.shared.showInDock = newValue
                                 NSApp.setActivationPolicy(newValue ? .regular : .accessory)
                             }
+                            // 仅官网 / 直装版；Mac App Store 包不提供此项
+                            if !UpdateChecker.isMacAppStoreBuild {
+                                labeledToggle(L("开机自动启动"), isOn: $launchAtLogin) { newValue in
+                                    let ok = LaunchAtLogin.setEnabled(newValue)
+                                    launchAtLogin = LaunchAtLogin.isEnabled || (newValue && LaunchAtLogin.needsSystemApproval)
+                                    if !ok {
+                                        launchAtLogin = LaunchAtLogin.isEnabled
+                                        ToastController.shared.show(L("无法修改开机启动，请到系统设置里允许登录项"))
+                                        LaunchAtLogin.openLoginItemsSettings()
+                                    } else if newValue, LaunchAtLogin.needsSystemApproval {
+                                        ToastController.shared.show(L("请在系统设置 → 登录项中允许 Flare Pro"))
+                                        LaunchAtLogin.openLoginItemsSettings()
+                                    } else {
+                                        ToastController.shared.show(newValue ? L("已开启开机自动启动") : L("已关闭开机自动启动"))
+                                    }
+                                }
+                                if LaunchAtLogin.needsSystemApproval {
+                                    Text(L("系统尚未允许登录项。点此打开系统设置。"))
+                                        .font(.system(size: 10))
+                                        .foregroundStyle(theme.textMuted)
+                                        .onTapGesture { LaunchAtLogin.openLoginItemsSettings() }
+                                }
+                            }
                         }
                     }
                 }
@@ -254,15 +278,18 @@ struct SettingsPane: View {
                                     .font(.system(size: 11, design: .monospaced))
                                     .foregroundStyle(theme.textMuted)
                             }
-                            Slider(value: $watermarkOpacity, in: 0.35...1.0, step: 0.05)
+                            Slider(value: $watermarkOpacity, in: 0.2...1.0, step: 0.05)
                                 .tint(theme.accent)
                                 .onChange(of: watermarkOpacity) { _, newValue in
                                     AppSettings.shared.watermarkOpacity = newValue
                                 }
+                            Text(L("越低越透明；字与 Logo 会保持相对清晰。"))
+                                .font(.system(size: 10))
+                                .foregroundStyle(theme.textMuted)
                         }
 
                         WatermarkPreviewCard()
-                            .frame(height: 96)
+                            .frame(height: 120)
                             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -455,7 +482,10 @@ struct SettingsPane: View {
             .padding(.bottom, 32)
             .foregroundStyle(theme.textPrimary)
         }
-        .onAppear { reloadShortcuts() }
+        .onAppear {
+            reloadShortcuts()
+            launchAtLogin = LaunchAtLogin.isEnabled || LaunchAtLogin.needsSystemApproval
+        }
         .task { refreshPermissionLabel() }
         .onReceive(NotificationCenter.default.publisher(for: .flarePermissionChanged)) { _ in
             refreshPermissionLabel()
@@ -480,6 +510,7 @@ struct SettingsPane: View {
             savePath = AppSettings.shared.saveDirectory.path
             documentPath = AppSettings.shared.documentDirectory.path
             showInDock = AppSettings.shared.showInDock
+            launchAtLogin = LaunchAtLogin.isEnabled || LaunchAtLogin.needsSystemApproval
             privacyMode = AppSettings.shared.privacyModeEnabled
             privacyAutoRedact = AppSettings.shared.privacyAutoRedact
         }

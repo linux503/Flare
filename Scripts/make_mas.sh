@@ -99,6 +99,7 @@ build_one() {
     -framework CoreGraphics \
     -framework QuartzCore \
     -framework UniformTypeIdentifiers \
+    -framework ServiceManagement \
     -o "$BUILD_DIR/${BIN_NAME}-$arch" \
     "${SOURCES[@]}"
 }

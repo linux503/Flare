@@ -122,6 +122,7 @@ cd /Users/a503/Downloads/Mac-soft/Flare
 1. **没有隐私政策链接** → 官网补一页
 2. **屏幕录制用途写不清** → Info.plist 与审核备注写清楚
 3. **沙盒外写文件失败** → 已加 Pictures / user-selected 权限；默认存「图片/Flare」
+4. **元数据含 Mac / Apple 商标词** → 商店名与设备显示名都用 `Flare Pro`；简介勿写「Mac 截图」等，改用「菜单栏 / 本机」
 4. **引导去官网下载更新** → MAS 版已禁用官网更新检查
 
 ## 需要我继续代劳时

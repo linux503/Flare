@@ -186,6 +186,8 @@ struct EditorRootView: View {
     let onTranslate: () -> Void
     let onClose: () -> Void
     @State private var watermarkOn = AppSettings.shared.watermarkEnabled
+    @State private var watermarkOpacity = AppSettings.shared.watermarkOpacity
+    @State private var watermarkTick = 0
 
     private var theme: FlarePalette { themeController.palette }
 
@@ -208,6 +210,11 @@ struct EditorRootView: View {
         .environment(\.flareTheme, theme)
         .preferredColorScheme(theme.preferredColorScheme)
         .frame(minWidth: 720, minHeight: 480)
+        .onReceive(NotificationCenter.default.publisher(for: .flareSettingsChanged)) { _ in
+            watermarkOn = AppSettings.shared.watermarkEnabled
+            watermarkOpacity = AppSettings.shared.watermarkOpacity
+            watermarkTick &+= 1
+        }
     }
 
     private var toolbar: some View {
@@ -312,7 +319,7 @@ struct EditorRootView: View {
 
     private var canvasArea: some View {
         ZStack {
-            CanvasHost(document: document, showWatermark: watermarkOn)
+            CanvasHost(document: document, showWatermark: watermarkOn, watermarkTick: watermarkTick)
                 .padding(18)
                 .background(
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -331,6 +338,7 @@ struct EditorRootView: View {
             Button {
                 watermarkOn.toggle()
                 AppSettings.shared.watermarkEnabled = watermarkOn
+                watermarkTick &+= 1
                 ToastController.shared.show(watermarkOn ? L("已加水印") : L("已取消水印"))
             } label: {
                 HStack(spacing: 5) {
@@ -357,7 +365,34 @@ struct EditorRootView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
             }
             .buttonStyle(.plain)
-            .help(L("复制 / 保存 / 钉住时叠加高级水印"))
+            .help(L("复制 / 保存 / 钉住时叠加清晰半透明水印"))
+
+            if watermarkOn {
+                HStack(spacing: 6) {
+                    Text(L("透明度"))
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(theme.textMuted)
+                    Slider(
+                        value: Binding(
+                            get: { watermarkOpacity },
+                            set: {
+                                watermarkOpacity = $0
+                                AppSettings.shared.watermarkOpacity = $0
+                                watermarkTick &+= 1
+                            }
+                        ),
+                        in: 0.2...1.0,
+                        step: 0.05
+                    )
+                    .tint(Color(nsColor: ScreenshotWatermark.gold))
+                    .frame(width: 88)
+                    Text(String(format: "%.0f%%", watermarkOpacity * 100))
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(theme.textMuted)
+                        .frame(width: 32, alignment: .trailing)
+                }
+                .help(L("越低越透明；字与 Logo 会保持相对清晰。"))
+            }
             Spacer()
             actionButton(L("复制"), glyph: .copy, action: onCopy)
             Button(action: onSave) {
@@ -477,6 +512,7 @@ struct EditorBackground: View {
 struct CanvasHost: NSViewRepresentable {
     @ObservedObject var document: AnnotationDocument
     var showWatermark = false
+    var watermarkTick = 0
 
     func makeNSView(context: Context) -> NSScrollView {
         let scroll = NSScrollView()
@@ -488,6 +524,8 @@ struct CanvasHost: NSViewRepresentable {
         let canvas = AnnotationCanvasView(frame: NSRect(origin: .zero, size: document.baseImage.size))
         canvas.document = document
         canvas.showWatermark = showWatermark
+        canvas.wantsLayer = true
+        canvas.layerContentsRedrawPolicy = .onSetNeedsDisplay
         canvas.onRequestOCRToTXT = {
             let image = document.renderedImage()
             Task {
@@ -508,13 +546,18 @@ struct CanvasHost: NSViewRepresentable {
         }
         scroll.documentView = canvas
         context.coordinator.canvas = canvas
+        context.coordinator.observeSettings()
         return scroll
     }
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
+        let scale = scroll.window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
         context.coordinator.canvas?.document = document
         context.coordinator.canvas?.showWatermark = showWatermark
         context.coordinator.canvas?.frame = NSRect(origin: .zero, size: document.baseImage.size)
+        context.coordinator.canvas?.layer?.contentsScale = scale
+        // watermarkTick 变化时强制重绘清晰水印
+        _ = watermarkTick
         context.coordinator.canvas?.needsDisplay = true
     }
 
@@ -522,5 +565,23 @@ struct CanvasHost: NSViewRepresentable {
 
     final class Coordinator {
         var canvas: AnnotationCanvasView?
+        private var observer: NSObjectProtocol?
+
+        func observeSettings() {
+            guard observer == nil else { return }
+            observer = NotificationCenter.default.addObserver(
+                forName: .flareSettingsChanged,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                self?.canvas?.needsDisplay = true
+            }
+        }
+
+        deinit {
+            if let observer {
+                NotificationCenter.default.removeObserver(observer)
+            }
+        }
     }
 }

@@ -57,6 +57,7 @@ build_arch_main() {
     -framework CoreImage \
     -framework QuartzCore \
     -framework UniformTypeIdentifiers \
+    -framework ServiceManagement \
     -o "$out" \
     "${SOURCES[@]}"
 }
